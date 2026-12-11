@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.auth import router as auth_router
+from app.api.events import router as events_router
 from app.core.config import settings
 from app.core.database import init_db
 from app.core.exceptions import AppError
@@ -33,6 +34,7 @@ def handle_app_error(_request: Request, exc: AppError) -> JSONResponse:
 
 
 app.include_router(auth_router)
+app.include_router(events_router)
 
 
 @app.get("/health")

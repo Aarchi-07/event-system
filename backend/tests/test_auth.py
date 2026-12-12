@@ -134,3 +134,12 @@ def test_login_rejects_wrong_password_and_unknown_email(client):
         json={"email": "nobody@example.com", "password": "RealPassword1!"},
     )
     assert unknown_email.status_code == 401
+
+
+def test_me_endpoint_and_health_check(client, user_headers):
+    assert client.get("/health").json() == {"status": "ok"}
+
+    me = client.get("/api/auth/me", headers=user_headers)
+    assert me.status_code == 200
+    assert me.json()["email"] == "user@example.com"
+    assert me.json()["role"] == "user"

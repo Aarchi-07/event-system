@@ -122,3 +122,23 @@ def test_search_combines_multiple_filters_and_optional_past(client, user_headers
     )
     assert with_past.status_code == 200
     assert [e["event_code"] for e in with_past.json()] == ["OLD-JAZZ", "JAZZ-01"]
+
+
+def test_search_supports_date_only_strings_and_rejects_malformed_dates(
+    client, user_headers, seeded_events
+):
+    target_day = (seeded_events + timedelta(days=10)).date().isoformat()
+    same_day = client.get(
+        "/api/events/search",
+        params={"date_from": target_day, "date_to": target_day},
+        headers=user_headers,
+    )
+    assert same_day.status_code == 200
+    assert [e["event_code"] for e in same_day.json()] == ["STAGE-04"]
+
+    bad_date = client.get(
+        "/api/events/search",
+        params={"date_from": "not-a-date"},
+        headers=user_headers,
+    )
+    assert bad_date.status_code == 400

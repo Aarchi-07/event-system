@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
@@ -26,6 +28,31 @@ def list_events(
     db: Session = Depends(get_db),
 ) -> list[EventPublic]:
     return EventService(db).list_events(include_past=include_past)
+
+
+@router.get("/search", response_model=list[EventPublic])
+def search_events(
+    name: str | None = Query(default=None),
+    venue: str | None = Query(default=None),
+    category: str | None = Query(default=None),
+    date_from: str | None = Query(default=None),
+    date_to: str | None = Query(default=None),
+    min_price: Decimal | None = Query(default=None, ge=Decimal("0")),
+    max_price: Decimal | None = Query(default=None, ge=Decimal("0")),
+    include_past: bool = Query(default=False),
+    _user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[EventPublic]:
+    return EventService(db).search_events(
+        name=name,
+        venue=venue,
+        category=category,
+        date_from=date_from,
+        date_to=date_to,
+        min_price=min_price,
+        max_price=max_price,
+        include_past=include_past,
+    )
 
 
 @router.put("/{event_id}", response_model=EventPublic)

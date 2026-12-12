@@ -2,8 +2,10 @@ import type { ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Navbar } from "./components/Navbar";
 import { AuthProvider, useAuth } from "./context/AuthContext";
+import { AdminPage } from "./pages/AdminPage";
 import { EventsPage } from "./pages/EventsPage";
 import { LoginPage } from "./pages/LoginPage";
+import { MyBookingsPage } from "./pages/MyBookingsPage";
 import { RegisterPage } from "./pages/RegisterPage";
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
@@ -21,6 +23,24 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+function AdminRoute({ children }: { children: ReactNode }) {
+  const { user, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center text-sm text-stone-500">
+        Loading session...
+      </div>
+    );
+  }
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+  if (user.role !== "admin") {
+    return <Navigate to="/" replace />;
+  }
+  return <>{children}</>;
+}
+
 function GuestOnlyRoute({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
   if (loading) return null;
@@ -31,7 +51,9 @@ function GuestOnlyRoute({ children }: { children: ReactNode }) {
 export function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
+      <BrowserRouter
+        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+      >
         <div className="min-h-screen bg-stone-50 text-stone-900">
           <Navbar />
           <Routes>
@@ -57,6 +79,22 @@ export function App() {
                 <ProtectedRoute>
                   <EventsPage />
                 </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/bookings"
+              element={
+                <ProtectedRoute>
+                  <MyBookingsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                <AdminRoute>
+                  <AdminPage />
+                </AdminRoute>
               }
             />
             <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,8 +1,8 @@
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import update
-from sqlalchemy.orm import Session
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session, joinedload
 
 from app.models.booking import Booking
 from app.models.event import Event
@@ -11,6 +11,37 @@ from app.models.event import Event
 class BookingRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
+
+    def get_by_id_with_event(self, booking_id: int) -> Booking | None:
+        stmt = (
+            select(Booking)
+            .options(joinedload(Booking.event))
+            .where(Booking.id == booking_id)
+        )
+        return self.db.scalar(stmt)
+
+    def list_by_user(self, user_id: int) -> list[Booking]:
+        stmt = (
+            select(Booking)
+            .options(joinedload(Booking.event))
+            .where(Booking.user_id == user_id)
+            .order_by(Booking.booked_at.desc(), Booking.id.desc())
+        )
+        return list(self.db.scalars(stmt).all())
+
+    def mark_cancelled_if_confirmed(self, *, booking_id: int, user_id: int) -> bool:
+        """Atomically transitions a confirmed booking to cancelled exactly once."""
+        stmt = (
+            update(Booking)
+            .where(
+                Booking.id == booking_id,
+                Booking.user_id == user_id,
+                Booking.status == "confirmed",
+            )
+            .values(status="cancelled")
+        )
+        result = self.db.execute(stmt)
+        return result.rowcount == 1
 
     def decrement_seats_if_bookable(
         self,

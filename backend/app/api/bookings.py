@@ -33,3 +33,20 @@ def add_seats(
     db: Session = Depends(get_db),
 ) -> EventPublic:
     return BookingService(db).add_seats(event_id=event_id, payload=payload)
+
+
+@router.get("/bookings/me", response_model=list[BookingPublic])
+def list_my_bookings(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[BookingPublic]:
+    return BookingService(db).list_user_bookings(user=current_user)
+
+
+@router.post("/bookings/{booking_id}/cancel", response_model=BookingPublic)
+def cancel_booking(
+    booking_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> BookingPublic:
+    return BookingService(db).cancel_booking(booking_id=booking_id, user=current_user)

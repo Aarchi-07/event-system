@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import BusinessRuleError, NotFoundError
+from app.core.exceptions import BusinessRuleError, ConflictError, ForbiddenError, NotFoundError
 from app.models.user import User
 from app.repositories.booking_repo import BookingRepository
 from app.repositories.event_repo import EventRepository
@@ -69,3 +69,38 @@ class BookingService:
 
         event = self.events.get_by_id(event_id)
         return EventPublic.model_validate(event)
+
+    def list_user_bookings(self, *, user: User) -> list[BookingPublic]:
+        rows = self.bookings.list_by_user(user.id)
+        return [BookingPublic.model_validate(row) for row in rows]
+
+    def cancel_booking(self, *, booking_id: int, user: User) -> BookingPublic:
+        now = datetime.now(timezone.utc)
+        booking = self.bookings.get_by_id_with_event(booking_id)
+        if booking is None:
+            raise NotFoundError("Booking not found.")
+        if booking.user_id != user.id:
+            raise ForbiddenError("Only the user who created this booking can cancel it.")
+        if booking.event.date_time <= now:
+            raise BusinessRuleError("Cannot cancel a booking after the event has started.")
+
+        event_id = booking.event_id
+        tickets_to_restore = booking.tickets
+
+        # End the read transaction before issuing the conditional write to avoid
+        # SQLite DEFERRED->WRITE lock-upgrade contention under concurrent cancels.
+        self.db.commit()
+
+        transitioned = self.bookings.mark_cancelled_if_confirmed(
+            booking_id=booking_id,
+            user_id=user.id,
+        )
+        if not transitioned:
+            self.db.rollback()
+            raise ConflictError("This booking has already been cancelled.")
+
+        self.bookings.increment_seats(event_id=event_id, seats=tickets_to_restore)
+        self.db.commit()
+
+        refreshed = self.bookings.get_by_id_with_event(booking_id)
+        return BookingPublic.model_validate(refreshed)

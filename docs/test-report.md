@@ -1,14 +1,14 @@
 # Automated Test Report
 
-All backend and frontend tests pass locally against isolated file-based SQLite test databases (one temporary `.db` file per test, never `:memory:`).
+All backend and frontend tests pass locally against isolated file-based SQLite test databases (one temporary `.db` file per test via `tmp_path`, never `:memory:`).
 
 ## Summary
 
 | Suite | Runner | Tests | Result | Coverage |
 | --- | --- | --- | --- | --- |
 | Backend API & Business Rules | `pytest` | 32 | 32 passed | **96%** (`app/`) |
-| Frontend UI & State Rules | `vitest` + Testing Library | 6 | 6 passed | Core states verified |
-| **Total** | | **38** | **38 passed** | |
+| Frontend UI & State Rules | `vitest` + Testing Library | 10 | 10 passed | Core views & modals verified |
+| **Total** | | **42** | **42 passed** | |
 
 ## Business Rule Verification Matrix
 
@@ -20,7 +20,7 @@ All backend and frontend tests pass locally against isolated file-based SQLite t
 | Atomic seat deduction + `total_price` snapshot preserved after later price edit | `test_book_tickets_decrements_seats_and_snapshots_total_price`, `test_concurrent_bookings_cannot_oversell` |
 | Owner-only cancellation, before event start, single-time idempotent seat restoration | `test_owner_can_cancel_future_booking_and_restore_seats`, `test_only_booking_owner_can_cancel`, `test_cannot_cancel_booking_after_event_started`, `test_cannot_cancel_twice_and_concurrent_cancels_restore_seats_once` |
 | Admin-only seat replenishment validation | `test_admin_add_seats_enforces_role_validation_and_updates_inventory` |
-| UI disabled `Sold Out` / `Event Started` & conditional `Cancel Booking` visibility | `EventCard.test.tsx`, `BookModal.test.tsx`, `MyBookingsPage.test.tsx` |
+| UI disabled `Sold Out` / `Event Started`, search filters, conditional `Cancel Booking`, and admin actions | `EventCard.test.tsx`, `SearchFilters.test.tsx`, `BookModal.test.tsx`, `MyBookingsPage.test.tsx`, `AdminPage.test.tsx` |
 
 ## Backend Output (`pytest -v --cov=app --cov-report=term-missing`)
 
@@ -95,14 +95,14 @@ app/repositories/user_repo.py         17      0   100%
 app/schemas/__init__.py                0      0   100%
 app/schemas/auth.py                   27      0   100%
 app/schemas/booking.py                18      0   100%
-app/schemas/event.py                  80      4    95%   10, 16, 82, 87
+app/schemas/event.py                  57      1    98%   16
 app/services/__init__.py               0      0   100%
 app/services/auth_service.py          28      3    89%   28-30
-app/services/booking_service.py       65      0   100%
+app/services/booking_service.py       67      0   100%
 app/services/event_service.py         69      9    87%   26-27, 29, 44-46, 100-102
 ----------------------------------------------------------------
-TOTAL                                651     27    96%
-======================= 32 passed, 1 warning in 13.96s ========================
+TOTAL                                630     24    96%
+======================= 32 passed, 1 warning in 14.22s ========================
 ```
 
 ## Frontend Output (`npm test -- --run`)
@@ -113,12 +113,13 @@ TOTAL                                651     27    96%
 
  RUN  v2.1.9 <PROJECT_ROOT>/frontend
 
- ✓ src/__tests__/EventCard.test.tsx (3 tests) 117ms
- ✓ src/__tests__/BookModal.test.tsx (1 test) 208ms
- ✓ src/__tests__/MyBookingsPage.test.tsx (2 tests) 210ms
+ ✓ src/__tests__/EventCard.test.tsx (3 tests) 147ms
+ ✓ src/__tests__/SearchFilters.test.tsx (2 tests) 214ms
+ ✓ src/__tests__/BookModal.test.tsx (1 test) 232ms
+ ✓ src/__tests__/MyBookingsPage.test.tsx (2 tests) 249ms
+ ✓ src/__tests__/AdminPage.test.tsx (2 tests) 491ms
 
- Test Files  3 passed (3)
-      Tests  6 passed (6)
-   Start at  19:59:55
-   Duration  1.08s
+ Test Files  5 passed (5)
+      Tests  10 passed (10)
+   Duration  1.52s
 ```

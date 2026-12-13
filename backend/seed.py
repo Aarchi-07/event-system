@@ -54,7 +54,7 @@ def seed() -> None:
         },
         {
             "event_code": "THTR-2026-04",
-            "name": "Waiting for Godot — Stage Revival",
+            "name": "Waiting for Godot (Stage Revival)",
             "venue": "Prithvi Theatre, Mumbai",
             "category": "theatre",
             "date_time": now + timedelta(days=9, hours=13),

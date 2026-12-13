@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from decimal import Decimal
+from typing import NoReturn
 
 from sqlalchemy.orm import Session
 
@@ -17,6 +18,16 @@ class BookingService:
         self.bookings = BookingRepository(db)
         self.events = EventRepository(db)
 
+    def _raise_booking_rejection(self, *, event_id: int, requested: int, now: datetime) -> NoReturn:
+        event = self.events.get_by_id(event_id)
+        if event is None:
+            raise NotFoundError("Event not found.")
+        if event.date_time <= now:
+            raise BusinessRuleError("Cannot book tickets for an event that has already started.")
+        raise BusinessRuleError(
+            f"Only {event.seats_available} seat(s) available; cannot book {requested}."
+        )
+
     def book_tickets(
         self,
         *,
@@ -25,8 +36,7 @@ class BookingService:
         payload: BookTicketsRequest,
     ) -> BookingPublic:
         now = datetime.now(timezone.utc)
-        # End any prior read transaction (e.g., auth lookup) so the conditional UPDATE
-        # acquires SQLite's write lock cleanly at transaction start under concurrency.
+        # Close any open read tx from auth lookup so SQLite acquires the write lock cleanly.
         self.db.commit()
 
         unit_price = self.bookings.decrement_seats_if_bookable(
@@ -36,14 +46,7 @@ class BookingService:
         )
         if unit_price is None:
             self.db.rollback()
-            event = self.events.get_by_id(event_id)
-            if event is None:
-                raise NotFoundError("Event not found.")
-            if event.date_time <= now:
-                raise BusinessRuleError("Cannot book tickets for an event that has already started.")
-            raise BusinessRuleError(
-                f"Only {event.seats_available} seat(s) available; cannot book {payload.tickets}."
-            )
+            self._raise_booking_rejection(event_id=event_id, requested=payload.tickets, now=now)
 
         total_price = (unit_price * payload.tickets).quantize(Decimal("0.01"))
         booking = self.bookings.create(
@@ -55,8 +58,7 @@ class BookingService:
         )
         self.db.commit()
         self.db.refresh(booking)
-        event = self.events.get_by_id(event_id)
-        booking.event = event
+        booking.event = self.events.get_by_id(event_id)
         return BookingPublic.model_validate(booking)
 
     def add_seats(self, *, event_id: int, payload: AddSeatsRequest) -> EventPublic:
@@ -87,8 +89,7 @@ class BookingService:
         event_id = booking.event_id
         tickets_to_restore = booking.tickets
 
-        # End the read transaction before issuing the conditional write to avoid
-        # SQLite DEFERRED->WRITE lock-upgrade contention under concurrent cancels.
+        # End the read tx before conditional write to avoid SQLite lock-upgrade contention.
         self.db.commit()
 
         transitioned = self.bookings.mark_cancelled_if_confirmed(

@@ -156,3 +156,10 @@ def test_create_event_rejects_invalid_price_and_seats(client, admin_headers):
         headers=admin_headers,
     )
     assert neg_seats.status_code == 422
+
+    blank_name = client.post(
+        "/api/events",
+        json=build_event_payload(event_code="BLANK-NAME", name="   "),
+        headers=admin_headers,
+    )
+    assert blank_name.status_code == 422
